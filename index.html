@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Registro de presión arterial</title>
+  <meta name="description" content="Aplicación local para registrar y controlar mediciones de presión arterial." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Presión arterial" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <p class="eyebrow">Control domiciliario</p>
+      <h1>Registro de presión arterial</h1>
+      <p class="subtitle">Cargá mediciones, revisá promedios, exportá reportes y conservá los datos en tu dispositivo.</p>
+    </div>
+    <div class="header-actions no-print">
+      <button id="installApp" class="primary hidden" type="button">Instalar app</button>
+      <button id="printReport" class="secondary" type="button">Imprimir reporte</button>
+      <button id="exportXlsx" class="secondary" type="button">Exportar Excel</button>
+      <button id="exportCsv" class="secondary" type="button">Exportar CSV</button>
+      <button id="exportJson" class="secondary" type="button">Exportar JSON</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel form-panel">
+      <div class="panel-title-row">
+        <div>
+          <p class="eyebrow">Nueva medición</p>
+          <h2 id="formTitle">Cargar registro</h2>
+        </div>
+        <button id="cancelEdit" class="ghost hidden no-print" type="button">Cancelar edición</button>
+      </div>
+
+      <form id="readingForm" autocomplete="off">
+        <input id="readingId" type="hidden" />
+
+        <div class="grid two">
+          <label>Fecha
+            <input id="date" name="date" type="date" required />
+          </label>
+          <label>Hora
+            <input id="time" name="time" type="time" required />
+          </label>
+        </div>
+
+        <div class="grid three">
+          <label>Sistólica
+            <input id="systolic" name="systolic" type="number" min="50" max="260" placeholder="120" required inputmode="numeric" />
+          </label>
+          <label>Diastólica
+            <input id="diastolic" name="diastolic" type="number" min="30" max="180" placeholder="80" required inputmode="numeric" />
+          </label>
+          <label>Pulso
+            <input id="pulse" name="pulse" type="number" min="30" max="220" placeholder="72" inputmode="numeric" />
+          </label>
+        </div>
+
+        <div class="grid two">
+          <label>Brazo
+            <select id="arm" name="arm">
+              <option value="Izquierdo">Izquierdo</option>
+              <option value="Derecho">Derecho</option>
+            </select>
+          </label>
+          <label>Posición
+            <select id="position" name="position">
+              <option value="Sentado">Sentado</option>
+              <option value="Acostado">Acostado</option>
+              <option value="De pie">De pie</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid two">
+          <label>Momento
+            <select id="moment" name="moment">
+              <option value="Mañana">Mañana</option>
+              <option value="Tarde">Tarde</option>
+              <option value="Noche">Noche</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </label>
+          <label>Contexto
+            <select id="context" name="context">
+              <option value="Reposo">Reposo</option>
+              <option value="Post actividad">Post actividad</option>
+              <option value="Estrés">Estrés</option>
+              <option value="Dolor o malestar">Dolor o malestar</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="check-row">
+          <input id="medication" name="medication" type="checkbox" />
+          <span>Tomó medicación antes de la medición</span>
+        </label>
+
+        <label>Observaciones
+          <textarea id="notes" name="notes" rows="3" placeholder="Ej.: después de caminar, cefalea, control de rutina, cambio de medicación..."></textarea>
+        </label>
+
+        <p id="formMessage" class="message" role="status"></p>
+        <button class="primary full" type="submit">Guardar medición</button>
+      </form>
+    </section>
+
+    <section class="dashboard">
+      <div class="panel warning-panel">
+        <strong>Uso responsable.</strong> Esta app no diagnostica ni reemplaza una consulta médica. Las alertas son orientativas y sirven para ordenar el registro.
+      </div>
+
+      <div class="stats-grid">
+        <article class="stat-card">
+          <span>Total</span>
+          <strong id="totalCount">0</strong>
+          <small>mediciones cargadas</small>
+        </article>
+        <article class="stat-card">
+          <span>Promedio 7 días</span>
+          <strong id="avg7">—</strong>
+          <small>sistólica / diastólica</small>
+        </article>
+        <article class="stat-card">
+          <span>Promedio 30 días</span>
+          <strong id="avg30">—</strong>
+          <small>sistólica / diastólica</small>
+        </article>
+        <article class="stat-card">
+          <span>Última medición</span>
+          <strong id="lastReading">—</strong>
+          <small id="lastReadingDate">sin datos</small>
+        </article>
+      </div>
+
+      <section class="panel">
+        <div class="panel-title-row">
+          <div>
+            <p class="eyebrow">Tendencia</p>
+            <h2>Evolución</h2>
+          </div>
+          <select id="chartRange" class="compact no-print" aria-label="Rango del gráfico">
+            <option value="14">14 días</option>
+            <option value="30" selected>30 días</option>
+            <option value="90">90 días</option>
+            <option value="365">1 año</option>
+            <option value="all">Todo</option>
+          </select>
+        </div>
+        <div id="chart" class="chart" aria-label="Gráfico de evolución"></div>
+        <div class="legend">
+          <span><i class="dot sys"></i>Sistólica</span>
+          <span><i class="dot dia"></i>Diastólica</span>
+        </div>
+      </section>
+
+      <section class="panel no-print">
+        <div class="panel-title-row">
+          <div>
+            <p class="eyebrow">Herramientas</p>
+            <h2>Datos</h2>
+          </div>
+        </div>
+        <div class="toolbar">
+          <label class="file-button">Importar CSV
+            <input id="importCsv" type="file" accept=".csv,text/csv" />
+          </label>
+          <button id="loadSample" class="secondary" type="button">Cargar ejemplo</button>
+          <button id="clearAll" class="danger" type="button">Borrar todo</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <section class="panel records-panel">
+    <div class="panel-title-row records-title-row">
+      <div>
+        <p class="eyebrow">Historial</p>
+        <h2>Mediciones registradas</h2>
+      </div>
+      <div class="filters no-print">
+        <input id="search" type="search" placeholder="Buscar en observaciones..." />
+        <select id="categoryFilter">
+          <option value="all">Todas las categorías</option>
+          <option value="Baja">Baja</option>
+          <option value="Normal">Normal</option>
+          <option value="Elevada">Elevada</option>
+          <option value="Hipertensión etapa 1">Hipertensión etapa 1</option>
+          <option value="Hipertensión etapa 2">Hipertensión etapa 2</option>
+          <option value="Crisis hipertensiva">Crisis hipertensiva</option>
+        </select>
+        <select id="pageSize">
+          <option value="10">10 por página</option>
+          <option value="25">25 por página</option>
+          <option value="50">50 por página</option>
+          <option value="all">Todas</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Sistólica</th>
+            <th>Diastólica</th>
+            <th>Pulso</th>
+            <th>Categoría</th>
+            <th>Contexto</th>
+            <th>Observaciones</th>
+            <th class="no-print">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="pagination no-print">
+      <button id="prevPage" class="secondary" type="button">Anterior</button>
+      <span id="pageInfo">Página 1</span>
+      <button id="nextPage" class="secondary" type="button">Siguiente</button>
+    </div>
+  </section>
+
+  <template id="emptyState">
+    <tr>
+      <td colspan="9" class="empty">Todavía no hay mediciones cargadas.</td>
+    </tr>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
